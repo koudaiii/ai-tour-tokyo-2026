@@ -104,8 +104,28 @@ def config():
 _db = None
 
 
+def _db_is_usable(conn):
+    if conn.closed:
+        return False
+    try:
+        cur = conn.cursor()
+        try:
+            cur.execute("SELECT 1")
+        finally:
+            cur.close()
+    except (psycopg2.InterfaceError, psycopg2.OperationalError):
+        return False
+    return True
+
+
 def db():
     global _db
+    if _db is not None and not _db_is_usable(_db):
+        try:
+            _db.close()
+        except Exception:
+            pass
+        _db = None
     if _db is None:
         conf = config()["db"].copy()
         _db = psycopg2.connect(
